@@ -3187,7 +3187,7 @@
             endpoint : web address that receives leads (Google Apps Script or BizPlus CRM). Empty = the visitor sends the enquiry on WhatsApp.
             whatsapp : one number for every WhatsApp button on the page.
             gtm      : Google Tag Manager container already used on himstrio.com. It loads only on the domains in "live". */
-         const CONFIG = { endpoint: 'https://formsubmit.co/salestriohims@landmarksol.com', whatsapp: '918380055452', gtm: 'GTM-5LS58VW', live: ['himstrio.com', 'triohims.com'], calendar: 'https://calendly.com/bizplus/trio-hims-demo' };
+         const CONFIG = { endpoint: 'https://api.web3forms.com/submit', accessKey: '13817cf0-bc8a-4913-994d-8994c4a10485', whatsapp: '918380055452', gtm: 'GTM-5LS58VW', live: ['himstrio.com', 'triohims.com'], calendar: 'https://calendly.com/bizplus/trio-hims-demo' };
          const $ = i => document.getElementById(i), t0 = Date.now();
          window.dataLayer = window.dataLayer || []; const track = (event, d = {}) => window.dataLayer.push({ event, ...d });
          if (CONFIG.gtm && CONFIG.live.some(h => location.hostname === h || location.hostname.endsWith('.' + h))) { dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' }); const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=' + CONFIG.gtm; document.head.append(s) }
@@ -3234,17 +3234,20 @@ if (!btn || !err) {
                btn.disabled = true;
 btn.textContent = 'Sending...';
 btn.setAttribute('aria-busy', 'true');
-               /* A normal form navigation avoids the CORS preflight that fetch() triggers
-                  for JSON requests to FormSubmit. */
-               const post = document.createElement('form');
-               post.method = 'POST';
-               post.action = CONFIG.endpoint;
-               const payload = { ...lead, _subject: 'New TRIO HIMS demo request', _replyto: lead.email || undefined, _next: location.origin + '/ThankYou.html' };
-               Object.entries(payload).forEach(([name, value]) => {
-                  if (value === undefined || value === null || value === '') return;
-                  const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = Array.isArray(value) ? value.join(', ') : String(value); post.append(input);
-               });
-               document.body.append(post); post.submit();
+               const text = 'New TRIO HIMS demo request\n' + ['name', 'phone', 'hospital', 'city', 'beds', 'email', 'requirements', 'missed_billing'].filter(k => lead[k]).map(k => k.replace('_', ' ') + ': ' + lead[k]).join('\n');
+               const fallback = msg => { btn.disabled = false; btn.textContent = 'Book my free demo'; btn.removeAttribute('aria-busy'); err.textContent = msg; window.open(wa(text), '_blank') };
+               const body = new FormData();
+               const payload = { ...lead, access_key: CONFIG.accessKey, subject: 'New TRIO HIMS demo request - ' + lead.hospital, from_name: 'TRIO HIMS Website', replyto: lead.email || undefined, botcheck: '' };
+               Object.entries(payload).forEach(([name, value]) => { if (value === undefined || value === null) return; body.append(name, Array.isArray(value) ? value.join(', ') : String(value)) });
+               try {
+                  const res = await fetch(CONFIG.endpoint, { method: 'POST', body, headers: { Accept: 'application/json' } });
+                  const out = await res.json().catch(() => ({}));
+                  if (!res.ok || out.success === false) throw new Error(out.message || ('HTTP ' + res.status));
+                  location.href = 'ThankYou.html';
+               } catch (x) {
+                  console.error('Demo request failed:', x);
+                  fallback('We could not send your request just now. WhatsApp has opened with your details - please press Send there, or call us.');
+               }
                return;
             })
          });
